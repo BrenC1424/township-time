@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: township-time
+    runtime: python
+    plan: starter
+    region: ohio
+    buildCommand: python -m py_compile app.py backup.py
+    startCommand: python app.py --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    disk:
+      name: township-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: TIME_DB
+        value: /var/data/time.db
+      - key: TIME_SECURE_COOKIE
+        value: "1"
+      - key: TIME_SETUP_KEY
+        generateValue: true
