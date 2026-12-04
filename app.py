@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 from http.cookies import SimpleCookie
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('TIME_DB',ROOT/'time.db'))
-VERSION='5.4-cloud'
+VERSION='5.5-cloud'
 CLOUD=os.environ.get('TIME_SECURE_COOKIE')=='1'
 REMEMBER_SECONDS=30*86400
 TEMP_SESSION_SECONDS=24*3600
@@ -168,8 +168,10 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as c: c.execute('SELECT 1 FROM users LIMIT 1').fetchone()
             return self.reply({'ok':True})
         if method=='GET' and p=='/api/version': return self.reply({'app':'Township Time','version':VERSION})
-        if method=='GET' and p in ('/','/index.html','/style.css','/app.js'):
-            name={'/':'index.html'}.get(p,p.lstrip('/')); types={'index.html':'text/html','style.css':'text/css','app.js':'application/javascript'}; return self.reply((ROOT/'static'/name).read_bytes(),ctype=types[name]+'; charset=utf-8')
+        if method=='GET' and p in ('/','/index.html','/style.css','/app.js','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png','/apple-touch-icon.png'):
+            name={'/':'index.html'}.get(p,p.lstrip('/'))
+            types={'index.html':'text/html; charset=utf-8','style.css':'text/css; charset=utf-8','app.js':'application/javascript; charset=utf-8','manifest.webmanifest':'application/manifest+json; charset=utf-8','sw.js':'application/javascript; charset=utf-8','icon-192.png':'image/png','icon-512.png':'image/png','apple-touch-icon.png':'image/png'}
+            return self.reply((ROOT/'static'/name).read_bytes(),ctype=types[name])
         try:
             with connect() as c:
                 u,token=self.session(c); d={}

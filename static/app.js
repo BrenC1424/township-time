@@ -6,7 +6,7 @@ const localDay=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Americ
 function shift(s,n){let d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function monday(s){let d=new Date(s+'T12:00:00Z');return shift(s,-((d.getUTCDay()+6)%7))}
 const pad=n=>String(n).padStart(2,'0'), duration=s=>`${Math.floor(s/3600)}h ${pad(Math.floor(s/60)%60)}m${s%60?' '+pad(s%60)+'s':''}`, clock=s=>`${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`, total=a=>a.reduce((n,r)=>n+r.seconds,0), formdata=f=>Object.fromEntries(new FormData(f));
-async function api(path,method='GET',body={}){const options={method,headers:user?.csrf?{'X-CSRF-Token':user.csrf}:{}};if(method!=='GET'){options.headers={'Content-Type':'application/json','X-CSRF-Token':user?.csrf||''};options.body=JSON.stringify(body)}const r=await fetch(path,options);const j=await r.json();if(!r.ok){if(r.status===401&&user&&path!=='/api/login'){user=null;$('#workspace').hidden=true;location.replace('/?v=5.4-cloud')}throw Error(j.error||'Request failed');}return j}
+async function api(path,method='GET',body={}){const options={method,headers:user?.csrf?{'X-CSRF-Token':user.csrf}:{}};if(method!=='GET'){options.headers={'Content-Type':'application/json','X-CSRF-Token':user?.csrf||''};options.body=JSON.stringify(body)}const r=await fetch(path,options);const j=await r.json();if(!r.ok){if(r.status===401&&user&&path!=='/api/login'){user=null;$('#workspace').hidden=true;location.replace('/?v=5.5-cloud')}throw Error(j.error||'Request failed');}return j}
 function notify(s,bad=false){let el=$('#message');el.textContent=s;el.className=bad?'bad':'';el.hidden=false;clearTimeout(notify.t);notify.t=setTimeout(()=>el.hidden=true,5000)}
 function options(towns,selected=''){return '<option value="">Unassigned / general work</option>'+towns.map(t=>`<option value="${t.id}" ${String(t.id)===String(selected)?'selected':''}>${esc(t.name)}</option>`).join('')}
 function refreshSelects(){ $$('.town-select').forEach(el=>{let old=el.value;el.innerHTML=options(data.townships,old)});$$('.task-select').forEach(el=>{let old=el.value;el.innerHTML=[...new Set([...tasks,...(old?[old]:[])])].map(t=>`<option ${t===old?'selected':''}>${esc(t)}</option>`).join('')}) }
@@ -49,13 +49,13 @@ $('#manual-form').addEventListener('input',manualPreview);$('#manual-clear').onc
 bindForm('#manual-form',async(d)=>{let r=await api(d.id?'/api/manual/'+d.id:'/api/manual',d.id?'PUT':'POST',d);resetManual();await refresh();notify('Manual time card saved: '+duration(r.seconds)+'.')},s=>$('#manual-error').textContent=s);
 async function loadEmail(){let r=await api('/api/notifications');if(!user||user.role!=='admin')return;$('#email-form').elements.recipient.value=r.recipient;$('#smtp-state').textContent=r.configured?'Email sender configured. Delivery depends on the mail provider.':'Email sender not configured. Punch-out messages will be queued if a recipient is saved.';$('#email-history').innerHTML=r.history.length?r.history.map(n=>`<div class="line email-line"><div><strong>${esc(n.person)} · ${duration(n.seconds)}</strong><small>${esc(n.work_date)} · ${esc(n.recipient)}</small></div><div><span class="pill">${esc(n.status==='sending'?'Interrupted / sending':n.status)}</span>${['failed','pending'].includes(n.status)&&r.configured?` <button class="text-btn" data-retry="${n.id}">Retry</button>`:''}</div></div>`).join(''):'<div class="empty">No punch-out notifications yet.</div>'}
 $('#reload-email').onclick=()=>loadEmail().catch(e=>notify(e.message,true));bindForm('#email-form',async(d)=>{await api('/api/notifications','POST',d);await loadEmail();notify(d.recipient?'Notification recipient saved.':'New email notifications disabled.')});
-bindForm('#login',async(d,f)=>{await api(authMode==='create'?(setup?'/api/setup':'/api/register'):'/api/login','POST',{...d,remember:f.elements.remember.checked});f.reset();announceAuthChange();location.replace('/?v=5.4-cloud')},s=>$('#auth-error').textContent=s);
+bindForm('#login',async(d,f)=>{await api(authMode==='create'?(setup?'/api/setup':'/api/register'):'/api/login','POST',{...d,remember:f.elements.remember.checked});f.reset();announceAuthChange();location.replace('/?v=5.5-cloud')},s=>$('#auth-error').textContent=s);
 bindForm('#timer-form',async(d,f)=>{await api('/api/timer/start','POST',{...d,work_date:today()});f.reset();await refresh();notify('Punched in. Your clock keeps running even if you close this page.')});
 bindForm('#entry-form',async(d)=>{let seconds=Number(d.hours)*3600+Number(d.minutes)*60+Number(d.secs);await api(d.id?'/api/entries/'+d.id:'/api/entries',d.id?'PUT':'POST',{...d,seconds});$('#entry-dialog').close();await refresh();notify('Time entry saved.')},s=>$('#entry-error').textContent=s);
 bindForm('#town-form',async(d,f)=>{await api('/api/townships','POST',d);f.reset();await refresh();notify('Project added.')});bindForm('#people-form',async(d,f)=>{await api('/api/users','POST',d);f.reset();await refresh();notify('Account created. Share the initial password privately.')});bindForm('#password-form',async(d,f)=>{await api('/api/password','POST',d);f.reset();notify('Password updated.')});
 function announceAuthChange(){try{localStorage.setItem('tt-auth-change',String(Date.now())+Math.random())}catch(_){}}
 window.addEventListener('storage',e=>{if(e.key==='tt-auth-change')location.reload()});
-async function logout(){const buttons=[$('#logout'),$('#settings-logout')];buttons.forEach(b=>b.disabled=true);try{await api('/api/logout','POST');user=null;data=null;teamData=null;$('#workspace').hidden=true;announceAuthChange();location.replace('/?v=5.4-cloud')}catch(e){notify(e.message,true);buttons.forEach(b=>b.disabled=false)}}
+async function logout(){const buttons=[$('#logout'),$('#settings-logout')];buttons.forEach(b=>b.disabled=true);try{await api('/api/logout','POST');user=null;data=null;teamData=null;$('#workspace').hidden=true;announceAuthChange();location.replace('/?v=5.5-cloud')}catch(e){notify(e.message,true);buttons.forEach(b=>b.disabled=false)}}
 $('#logout').onclick=$('#settings-logout').onclick=logout;
 $('#create-invite').onclick=async()=>{const b=$('#create-invite');b.disabled=true;try{const r=await api('/api/invitations','POST');$('#invite-code').value=r.code;$('#invite-result').hidden=false;$('#invite-code').select();}catch(e){notify(e.message,true)}finally{b.disabled=false}};
 $('#quick-add').onclick=()=>{go('manual');resetManual()};$('#close-dialog').onclick=$('#cancel-entry').onclick=()=>$('#entry-dialog').close();let clockBusy=false;
@@ -69,3 +69,22 @@ async function syncClock(){if(!user||clockBusy||document.hidden)return;try{let n
 setInterval(syncClock,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncClock()});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;try{if(d.page||d.go)go(d.page||d.go);if(d.edit)openEntry(Number(d.edit));if(d.retry){b.disabled=true;try{let r=await api('/api/notifications/retry/'+d.retry,'POST');await loadEmail();notify('Email status: '+r.status,r.status!=='sent')}finally{b.disabled=false}}if(d.delete&&confirm('Delete this time entry permanently?')){await api('/api/entries/'+d.delete,'DELETE');await refresh();notify('Entry deleted.')}if(d.export)window.location.href='/api/export?'+query(d.export);if(d.reset){filters[d.reset]={};await renderReport(d.reset)}}catch(err){notify(err.message,true)}});init();
+
+/* Installable web app. Never cache business data or queue clock mutations offline. */
+let installPrompt=null;
+const installed=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function updateInstall(){document.querySelectorAll('[data-install]').forEach(b=>b.hidden=installed());const p=$('#install-panel');if(p)p.hidden=installed()}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;updateInstall()});
+window.addEventListener('appinstalled',()=>{installPrompt=null;updateInstall()});
+async function installApp(){
+ if(installed())return;
+ if(installPrompt){const p=installPrompt;installPrompt=null;try{await p.prompt();await p.userChoice;updateInstall();return}catch(_){}}
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/.test(navigator.userAgent);
+ $('#install-instructions').textContent=ios?'Open this site in Safari. Tap Share, then Add to Home Screen. Turn on Open as Web App if offered, then tap Add.':android?'Open in Chrome, tap the three-dot menu, then Install app or Add to Home screen.':'Open this site in Chrome or Edge and use the browser menu to install the app, if offered.';
+ $('#install-dialog').showModal();
+}
+document.querySelectorAll('[data-install]').forEach(b=>b.addEventListener('click',installApp));
+$('#close-install').onclick=$('#done-install').onclick=()=>$('#install-dialog').close();
+updateInstall();
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{});
