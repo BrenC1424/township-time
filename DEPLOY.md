@@ -1,0 +1,11 @@
+# Township Time — cloud pilot (5.3)
+
+Create a PRIVATE GitHub repository and upload the source files at repository root (including render.yaml and .gitignore). Do not upload a database or credentials. Connect Render to the repository, create a Blueprint using render.yaml, review the paid Starter service and 1 GB persistent disk, then deploy. The service must mount /var/data; the application refuses to start without it in cloud mode. Render generates TIME_SETUP_KEY. Open the service's Environment page privately and use that value on the first administrator setup form. Do not share it or post it in chat. Enable MFA on your hosting and GitHub accounts.
+
+If retaining existing data, stop using the local app, run its database backup utility and keep the verified snapshot privately. Before allowing new cloud entries, use Render's authenticated shell/SSH and SCP to transfer the snapshot to a temporary path on the server. Stop writes and use SQLite's backup API to restore into /var/data/time.db while no requests are running; remove old sessions before bringing it back into use. Do not upload database backups to GitHub. If you have no existing data, simply create your admin account and add the two team members. For migration, obtain assistance before overwriting any live database.
+
+New commits to the connected branch redeploy the app; the /var/data disk persists. Short interruptions during deploy are normal. Back up before updates. Admins can download a consistent snapshot from Account settings. Store encrypted backups separately; automatic offsite backups are not configured. Test restore procedures before relying on the app.
+
+SMTP is optional. Configure TIME_SMTP_HOST, TIME_SMTP_PORT, TIME_SMTP_MODE (starttls or ssl), TIME_SMTP_FROM, TIME_SMTP_USER, TIME_SMTP_PASSWORD privately in Render environment variables. Select recipient in the app. Test delivery before relying on notifications.
+
+This is a pilot using the existing Python standard-library HTTP server; before using for business-critical records, review production server, rate limiting, security, backup/restore, data retention and authorization requirements. Avoid entering taxpayer data, bank information, or sensitive client records. Keep the service private via authentication. No real hosted deployment or end-to-end browser testing is included in this package.
