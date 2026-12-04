@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 from http.cookies import SimpleCookie
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('TIME_DB',ROOT/'time.db'))
-VERSION='5.6-cloud'
+VERSION='5.7-cloud'
 CLOUD=os.environ.get('TIME_SECURE_COOKIE')=='1'
 REMEMBER_SECONDS=30*86400
 TEMP_SESSION_SECONDS=24*3600

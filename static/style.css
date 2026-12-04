@@ -19,3 +19,18 @@
 @media(display-mode:standalone){
  body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 }
+
+/* Prominent app download entry points */
+.download-banner{display:flex;align-items:center;gap:14px;border:1px solid #c5e1d5;background:#edf7f1;border-radius:12px;padding:15px;color:#123e37}
+.download-icon{border-radius:12px;flex-shrink:0;object-fit:cover}
+.download-copy{flex:1;min-width:0}
+.download-copy strong,.download-dialog-brand strong{font-size:16px}
+.download-copy p{font-size:12px;line-height:1.5;margin-top:4px;color:#42685d}
+.download-button{min-height:44px}
+.download-login{margin-top:24px;flex-wrap:wrap}
+.download-login .download-button{width:100%}
+.download-dialog-brand{display:flex;align-items:center;gap:12px;margin:12px 0}
+#install-dialog .install-steps{padding-left:23px;line-height:1.6;margin:14px 0}
+#install-dialog .install-steps li{padding:4px 0}
+#install-copy-status{overflow-wrap:anywhere}
+@media(max-width:600px){.download-banner{flex-wrap:wrap;padding:14px}.download-banner .download-button{width:100%}.download-copy strong{font-size:15px}}
