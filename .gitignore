@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Township Time private data and credentials
+*.db
+*.db-*
+*.sqlite*
+backups/
+.env*
