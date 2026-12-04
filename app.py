@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 from http.cookies import SimpleCookie
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('TIME_DB',ROOT/'time.db'))
-VERSION='5.3-cloud'
+VERSION='5.4-cloud'
 CLOUD=os.environ.get('TIME_SECURE_COOKIE')=='1'
 REMEMBER_SECONDS=30*86400
 TEMP_SESSION_SECONDS=24*3600
@@ -36,6 +36,7 @@ def init():
         CREATE TABLE IF NOT EXISTS email_outbox(id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL, recipient TEXT NOT NULL, person TEXT NOT NULL, work_date TEXT NOT NULL, seconds INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created INTEGER NOT NULL, sent_at INTEGER);''')
         c.executescript('''CREATE TABLE IF NOT EXISTS shift_segments(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES timers(user_id) ON DELETE CASCADE, township_id INTEGER REFERENCES townships(id), task TEXT NOT NULL, notes TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER NOT NULL, seconds INTEGER NOT NULL CHECK(seconds>=0), break_seconds INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS shifts(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), work_date TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER NOT NULL, seconds INTEGER NOT NULL, break_seconds INTEGER NOT NULL);''')
+        c.execute('CREATE TABLE IF NOT EXISTS invitations(code_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL, created_by INTEGER NOT NULL REFERENCES users(id), used_at INTEGER)')
         # In-place migration: preserve all earlier accounts, entries and running timers.
         for table, columns in {'timers': [('break_seconds','INTEGER NOT NULL DEFAULT 0'),('break_started','INTEGER'),('segment_started','INTEGER')], 'entries': [('break_seconds','INTEGER NOT NULL DEFAULT 0'),('punch_in','INTEGER'),('punch_out','INTEGER'),('manual_start','TEXT'),('manual_end','TEXT'),('shift_id','INTEGER REFERENCES shifts(id)')]}.items():
             existing={r['name'] for r in c.execute('PRAGMA table_info('+table+')')}
@@ -179,13 +180,25 @@ class Handler(BaseHTTPRequestHandler):
                     d=json.loads(self.rfile.read(size) or b'{}')
                     if not isinstance(d,dict): raise ValueError('Invalid request.')
                 if p=='/api/state' and method=='GET': return self.reply({'user':u,'setup':not c.execute('SELECT 1 FROM users LIMIT 1').fetchone(),'setup_key_required':CLOUD})
-                if p in ('/api/login','/api/setup') and method=='POST' and not allow_auth(d.get('username','')):
+                if p in ('/api/login','/api/setup','/api/register') and method=='POST' and not allow_auth(d.get('username','')):
                     return self.reply({'error':'Too many sign-in attempts. Wait a minute and try again.'},429)
                 if p=='/api/setup' and method=='POST':
                     if CLOUD and not hmac.compare_digest(str(d.get('setup_key','')).encode(),os.environ['TIME_SETUP_KEY'].encode()): return self.reply({'error':'Incorrect private setup key.'},403)
                     c.execute('BEGIN IMMEDIATE')
                     if c.execute('SELECT 1 FROM users LIMIT 1').fetchone(): return self.reply({'error':'Setup already completed.'},409)
                     a=account(d); uid=c.execute('INSERT INTO users(name,username,password,role) VALUES(?,?,?,\'admin\')',a).lastrowid; cookie=self.new_session(c,uid,d.get('remember') is True,token); c.commit(); return self.reply({'ok':True},cookie=cookie)
+                if p=='/api/register' and method=='POST':
+                    code=clean(d.get('invite_code'),100)
+                    digest=hashlib.sha256(code.encode()).hexdigest()
+                    now=int(time.time())
+                    c.execute('BEGIN IMMEDIATE')
+                    if not c.execute('SELECT 1 FROM users LIMIT 1').fetchone(): return self.reply({'error':'The administrator must set up the workspace first.'},403)
+                    if not c.execute('SELECT 1 FROM invitations WHERE code_hash=? AND expires>? AND used_at IS NULL',(digest,now)).fetchone(): return self.reply({'error':'Invalid, expired or already used invitation code.'},403)
+                    a=account(d)
+                    uid=c.execute("INSERT INTO users(name,username,password,role) VALUES(?,?,?,'member')",a).lastrowid
+                    c.execute('UPDATE invitations SET used_at=? WHERE code_hash=?',(now,digest))
+                    cookie=self.new_session(c,uid,d.get('remember') is True,token)
+                    c.commit(); return self.reply({'ok':True},cookie=cookie)
                 if p=='/api/login' and method=='POST':
                     r=c.execute('SELECT * FROM users WHERE username=?',(clean(d.get('username'),60),)).fetchone(); pw=d.get('password','')
                     if not isinstance(pw,str) or len(pw)>200 or not r or not checkpw(pw,r['password']): return self.reply({'error':'Incorrect username or password.'},401)
@@ -193,6 +206,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not u: return self.reply({'error':'Please sign in.'},401)
                 if method=='GET' and self.headers.get('X-CSRF-Token') and not hmac.compare_digest(self.headers['X-CSRF-Token'],u['csrf']): return self.reply({'error':'Account changed. Please sign in again.'},401)
                 if method!='GET' and not hmac.compare_digest(self.headers.get('X-CSRF-Token',''),u['csrf']): return self.reply({'error':'Session check failed. Refresh and try again.'},403)
+                if p=='/api/invitations' and method=='POST':
+                    if u['role']!='admin': return self.reply({'error':'Administrator access required.'},403)
+                    code=secrets.token_urlsafe(24); now=int(time.time())
+                    c.execute('INSERT INTO invitations(code_hash,expires,created_by) VALUES(?,?,?)',(hashlib.sha256(code.encode()).hexdigest(),now+86400,u['id']))
+                    c.commit(); return self.reply({'code':code,'expires':now+86400})
                 if p=='/api/logout' and method=='POST':
                     c.execute('DELETE FROM sessions WHERE token=?',(token,)); c.commit(); return self.reply({'ok':True},cookie=self.session_cookie('',0))
                 if p=='/api/password' and method=='POST':
