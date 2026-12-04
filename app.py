@@ -7,9 +7,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from http.cookies import SimpleCookie
+import monthly
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('TIME_DB',ROOT/'time.db'))
-VERSION='5.7-cloud'
+VERSION='5.8-cloud'
 CLOUD=os.environ.get('TIME_SECURE_COOKIE')=='1'
 REMEMBER_SECONDS=30*86400
 TEMP_SESSION_SECONDS=24*3600
@@ -47,6 +48,7 @@ def init():
         if not c.execute("SELECT 1 FROM settings WHERE key='v4_projects_seeded'").fetchone():
             c.executemany('INSERT OR IGNORE INTO townships(name) VALUES(?)', ((name,) for name in DEFAULT_PROJECTS))
             c.execute("INSERT INTO settings(key,value) VALUES('v4_projects_seeded','1')")
+        monthly.init(c)
 
 def hashpw(p):
     salt=secrets.token_hex(16); return salt+':'+hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(salt),600000).hex()
@@ -220,6 +222,16 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(old,str) or len(old)>200 or not checkpw(old,r['password']): raise ValueError('Current password is incorrect.')
                     if not isinstance(new,str) or not 10<=len(new)<=200: raise ValueError('New password must be 10–200 characters.')
                     c.execute('UPDATE users SET password=? WHERE id=?',(hashpw(new),u['id'])); c.execute('DELETE FROM sessions WHERE user_id=? AND token<>?',(u['id'],token)); c.commit(); return self.reply({'ok':True})
+                if p=='/api/monthly' or p.startswith('/api/monthly/retry/'):
+                    if u['role']!='admin': return self.reply({'error':'Administrator access required.'},403)
+                    if p=='/api/monthly' and method=='GET':
+                        return self.reply(monthly.state(c))
+                    if p=='/api/monthly' and method=='POST':
+                        if not isinstance(d.get('enabled'),bool): raise ValueError('Choose whether to enable monthly reports.')
+                        monthly.configure(c,d['enabled']); c.commit(); return self.reply({'ok':True})
+                    if p.startswith('/api/monthly/retry/') and method=='POST':
+                        if not smtp_ready() or not recipient(c): raise ValueError('Configure a sender and recipient first.')
+                        return self.reply({'status':monthly.send(connect,smtp_ready,p.split('/')[-1],manual=True)})
                 if p=='/api/notifications' or p.startswith('/api/notifications/retry/'):
                     if u['role']!='admin': return self.reply({'error':'Administrator access required.'},403)
                     if p=='/api/notifications' and method=='GET':
@@ -330,4 +342,4 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e: print(type(e).__name__,str(e)); return self.reply({'error':'Something went wrong. Try again.'},500)
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('--host',default='127.0.0.1'); parser.add_argument('--port',type=int,default=8766); args=parser.parse_args(); init(); print(f'ProjectClock v{VERSION} running at http://{args.host}:{args.port}',flush=True); ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
+    parser=argparse.ArgumentParser(); parser.add_argument('--host',default='127.0.0.1'); parser.add_argument('--port',type=int,default=8766); args=parser.parse_args(); init(); threading.Thread(target=monthly.run,args=(connect,smtp_ready),daemon=True,name='monthly-reports').start(); print(f'ProjectClock v{VERSION} running at http://{args.host}:{args.port}',flush=True); ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()

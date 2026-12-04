@@ -34,3 +34,5 @@
 #install-dialog .install-steps li{padding:4px 0}
 #install-copy-status{overflow-wrap:anywhere}
 @media(max-width:600px){.download-banner{flex-wrap:wrap;padding:14px}.download-banner .download-button{width:100%}.download-copy strong{font-size:15px}}
+
+#monthly-state{margin:16px 0}#monthly-history{margin-bottom:12px}#monthly-form .remember-choice{margin:4px 0}
