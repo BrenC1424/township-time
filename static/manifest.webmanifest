@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Township Time",
-  "short_name": "Township Time",
+  "name": "ProjectClock",
+  "short_name": "ProjectClock",
   "description": "Private time tracking and project accounting workspace",
   "start_url": "/",
   "scope": "/",

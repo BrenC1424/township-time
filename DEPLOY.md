@@ -1,4 +1,4 @@
-# Township Time — cloud pilot (5.3)
+# ProjectClock — cloud pilot (5.3)
 
 Create a PRIVATE GitHub repository and upload the source files at repository root (including render.yaml and .gitignore). Do not upload a database or credentials. Connect Render to the repository, create a Blueprint using render.yaml, review the paid Starter service and 1 GB persistent disk, then deploy. The service must mount /var/data; the application refuses to start without it in cloud mode. Render generates TIME_SETUP_KEY. Open the service's Environment page privately and use that value on the first administrator setup form. Do not share it or post it in chat. Enable MFA on your hosting and GitHub accounts.
 

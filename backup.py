@@ -5,7 +5,7 @@ from datetime import datetime
 from contextlib import closing
 root=Path(__file__).resolve().parent
 source=Path(os.environ.get('TIME_DB',root/'time.db')).resolve()
-if not source.is_file(): sys.exit('Database not found. Start Township Time first or check TIME_DB.')
+if not source.is_file(): sys.exit('Database not found. Start ProjectClock first or check TIME_DB.')
 folder=Path(sys.argv[1]).expanduser().resolve() if len(sys.argv)>1 else root/'backups'
 folder.mkdir(parents=True,exist_ok=True)
 output=folder/('time-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.db')

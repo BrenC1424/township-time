@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 from http.cookies import SimpleCookie
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('TIME_DB',ROOT/'time.db'))
-VERSION='5.5-cloud'
+VERSION='5.6-cloud'
 CLOUD=os.environ.get('TIME_SECURE_COOKIE')=='1'
 REMEMBER_SECONDS=30*86400
 TEMP_SESSION_SECONDS=24*3600
@@ -95,7 +95,7 @@ def send_notice(notice_id):
         r=c.execute("SELECT * FROM email_outbox WHERE id=? AND status IN ('pending','failed')",(notice_id,)).fetchone()
         if not r: return 'unavailable'
         c.execute("UPDATE email_outbox SET status='sending' WHERE id=?",(notice_id,)); c.commit()
-    msg=EmailMessage(); msg['From']=os.environ['TIME_SMTP_FROM']; msg['To']=r['recipient']; msg['Subject']='Township Time — punch out'
+    msg=EmailMessage(); msg['From']=os.environ['TIME_SMTP_FROM']; msg['To']=r['recipient']; msg['Subject']='ProjectClock — punch out'
     sec=r['seconds']; msg.set_content(f"{r['person']} worked {sec//3600} hours, {sec//60%60} minutes, {sec%60} seconds ({sec/3600:.2f} hours) on {r['work_date']} (excluding breaks).")
     status='failed'
     try:
@@ -143,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
         if CLOUD: self.send_header('Strict-Transport-Security','max-age=31536000')
         self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         if cookie: self.send_header('Set-Cookie',cookie)
-        if ctype=='application/x-sqlite3': self.send_header('Content-Disposition','attachment; filename=township-time-backup.db')
+        if ctype=='application/x-sqlite3': self.send_header('Content-Disposition','attachment; filename=projectclock-backup.db')
         if ctype.startswith('text/csv'): self.send_header('Content-Disposition','attachment; filename=project-timesheet.csv')
         self.end_headers(); self.wfile.write(body)
     def session(self,c):
@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
         if method=='GET' and p=='/health':
             with connect() as c: c.execute('SELECT 1 FROM users LIMIT 1').fetchone()
             return self.reply({'ok':True})
-        if method=='GET' and p=='/api/version': return self.reply({'app':'Township Time','version':VERSION})
+        if method=='GET' and p=='/api/version': return self.reply({'app':'ProjectClock','version':VERSION})
         if method=='GET' and p in ('/','/index.html','/style.css','/app.js','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png','/apple-touch-icon.png'):
             name={'/':'index.html'}.get(p,p.lstrip('/'))
             types={'index.html':'text/html; charset=utf-8','style.css':'text/css; charset=utf-8','app.js':'application/javascript; charset=utf-8','manifest.webmanifest':'application/manifest+json; charset=utf-8','sw.js':'application/javascript; charset=utf-8','icon-192.png':'image/png','icon-512.png':'image/png','apple-touch-icon.png':'image/png'}
@@ -330,4 +330,4 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e: print(type(e).__name__,str(e)); return self.reply({'error':'Something went wrong. Try again.'},500)
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('--host',default='127.0.0.1'); parser.add_argument('--port',type=int,default=8766); args=parser.parse_args(); init(); print(f'Township Time v{VERSION} running at http://{args.host}:{args.port}',flush=True); ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
+    parser=argparse.ArgumentParser(); parser.add_argument('--host',default='127.0.0.1'); parser.add_argument('--port',type=int,default=8766); args=parser.parse_args(); init(); print(f'ProjectClock v{VERSION} running at http://{args.host}:{args.port}',flush=True); ThreadingHTTPServer((args.host,args.port),Handler).serve_forever()
